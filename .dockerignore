@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+deploy/env/*.env
+deploy/env/*.local.env
+deploy/state
+owner-test.json
+horse-test.json
+*.log

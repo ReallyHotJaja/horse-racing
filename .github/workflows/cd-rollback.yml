@@ -1,0 +1,61 @@
+# Ручной откат на предыдущую версию (лаба 6, п.10, п.13)
+name: CD Rollback Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Введите rollback для подтверждения'
+        required: true
+        type: string
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Validate rollback confirmation
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm }}
+        run: |
+          if [[ "$CONFIRM" != "rollback" ]]; then
+            echo "Rollback not confirmed. Type 'rollback'."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH
+        env:
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          for name in STAGING_HOST STAGING_USER STAGING_SSH_KEY; do
+            if [[ -z "${!name}" ]]; then echo "Missing secret $name"; exit 1; fi
+          done
+          mkdir -p ~/.ssh
+          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          {
+            echo 'Host staging'
+            echo "  HostName $STAGING_HOST"
+            echo "  User $STAGING_USER"
+            echo '  IdentityFile ~/.ssh/staging_key'
+            echo '  StrictHostKeyChecking accept-new'
+          } >> ~/.ssh/config
+
+      - name: Run rollback on staging
+        run: |
+          ssh staging 'mkdir -p ~/horse-racing/deploy/env ~/horse-racing/state'
+          scp -r deploy docker-compose.staging.yml staging:~/horse-racing/
+          ssh staging 'cd ~/horse-racing && chmod +x deploy/*.sh && ./deploy/rollback.sh'
