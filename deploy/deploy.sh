@@ -56,7 +56,7 @@ fi
 # Keep the MySQL root password on the host; expose only application DB credentials to PHP.
 APP_RUNTIME_ENV_FILE="${STATE_DIR}/app-runtime.env"
 grep -E '^[[:space:]]*(DB_HOST|DB_PORT|DB_NAME|DB_USER|DB_PASSWORD)=' "$APP_ENV_FILE" > "$APP_RUNTIME_ENV_FILE"
-chmod 600 "$APP_RUNTIME_ENV_FILE"
+chmod 644 "$APP_RUNTIME_ENV_FILE"
 export APP_IMAGE APP_VERSION GIT_SHA APP_ENV_FILE APP_RUNTIME_ENV_FILE APP_PORT
 compose() {
   docker compose --env-file "$APP_ENV_FILE" -f "$COMPOSE_FILE" "$@"
