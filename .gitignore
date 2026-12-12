@@ -16,3 +16,7 @@ Desktop.ini
 # Кэш
 cache/
 temp/
+
+# Локальные настройки и состояние staging
+deploy/env/*.env
+deploy/state/
