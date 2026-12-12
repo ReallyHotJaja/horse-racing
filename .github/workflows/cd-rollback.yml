@@ -1,11 +1,11 @@
-# Ручной откат на предыдущую версию (лаба 6, п.10, п.13)
+
 name: CD Rollback Staging
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Введите rollback для подтверждения'
+        description: "Type rollback to confirm"
         required: true
         type: string
 
@@ -19,43 +19,43 @@ permissions:
 
 jobs:
   rollback:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64]
     environment:
       name: staging
+
     steps:
       - name: Validate rollback confirmation
         env:
-          CONFIRM: ${{ github.event.inputs.confirm }}
+          CONFIRM: ${{ inputs.confirm }}
         run: |
+          set -euo pipefail
           if [[ "$CONFIRM" != "rollback" ]]; then
-            echo "Rollback not confirmed. Type 'rollback'."
+            echo "Type rollback to confirm."
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - name: Checkout trusted main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
 
-      - name: Setup SSH
+      - name: Login to GHCR
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
-          STAGING_USER: ${{ secrets.STAGING_USER }}
-          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for name in STAGING_HOST STAGING_USER STAGING_SSH_KEY; do
-            if [[ -z "${!name}" ]]; then echo "Missing secret $name"; exit 1; fi
-          done
-          mkdir -p ~/.ssh
-          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/staging_key
-          chmod 600 ~/.ssh/staging_key
-          {
-            echo 'Host staging'
-            echo "  HostName $STAGING_HOST"
-            echo "  User $STAGING_USER"
-            echo '  IdentityFile ~/.ssh/staging_key'
-            echo '  StrictHostKeyChecking accept-new'
-          } >> ~/.ssh/config
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GHCR_USER" --password-stdin
 
-      - name: Run rollback on staging
+            - name: Run local rollback
         run: |
-          ssh staging 'mkdir -p ~/horse-racing/deploy/env ~/horse-racing/state'
-          scp -r deploy docker-compose.staging.yml staging:~/horse-racing/
-          ssh staging 'cd ~/horse-racing && chmod +x deploy/*.sh && ./deploy/rollback.sh'
+          set -euo pipefail
+          export DEPLOY_STATE_DIR="$HOME/horse-racing-staging/state"
+          chmod +x deploy/*.sh
+          ./deploy/rollback.sh
+
+      - name: Logout from GHCR
+        if: always()
+        run: docker logout ghcr.io || true

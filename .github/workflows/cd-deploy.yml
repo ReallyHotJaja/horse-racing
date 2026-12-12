@@ -1,26 +1,23 @@
-# Continuous Delivery: развёртывание в staging после успешной публикации
-# п.5 автодеплой, п.6 ограничение веткой/тегом/approval, п.11 concurrency
+
 name: CD Deploy Staging
 
 on:
-  # Автоматически после успешного CI на main или по тегу v*
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["Full CI Pipeline"]
     types: [completed]
     branches: [main]
-  # Ручной деплой конкретного тега/версии (п.6, п.10)
+
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'Тег образа (например v1.2.0 или sha-abc1234)'
+        description: "Docker image tag (for example v1.2.0 or sha-...)"
         required: true
         type: string
       confirm:
-        description: 'Введите deploy для подтверждения'
+        description: "Type deploy to confirm"
         required: true
         type: string
 
-# п.11 — один активный деплой в staging
 concurrency:
   group: staging-deploy
   cancel-in-progress: false
@@ -30,127 +27,121 @@ permissions:
   packages: read
 
 jobs:
-  # Для workflow_run — только успешный CI на main
   gate:
     runs-on: ubuntu-latest
     outputs:
       should_deploy: ${{ steps.check.outputs.ok }}
       image_tag: ${{ steps.check.outputs.tag }}
       git_sha: ${{ steps.check.outputs.sha }}
+      checkout_ref: ${{ steps.check.outputs.ref }}
+
     steps:
       - id: check
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           CONFIRM: ${{ inputs.confirm }}
           IMAGE_TAG_INPUT: ${{ inputs.image_tag }}
           CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           CI_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CI_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          set -euo pipefail
+
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            if [[ "$CONFIRM" != "deploy" ]]; then
-              echo "Manual deploy not confirmed (type 'deploy')"
-              echo "ok=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            if [[ ! "$IMAGE_TAG_INPUT" =~ ^[A-Za-z0-9_.-]+$ ]]; then
-              echo "Invalid image tag format"
+            if [[ "$REF" != "refs/heads/main" ]]; then
+              echo "Manual deployment is allowed only from main."
               exit 1
             fi
+
+            if [[ "$CONFIRM" != "deploy" ]]; then
+              echo "Type deploy to confirm."
+              exit 1
+            fi
+
+            if [[ ! "$IMAGE_TAG_INPUT" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+              echo "Invalid image tag."
+              exit 1
+            fi
+
             echo "ok=true" >> "$GITHUB_OUTPUT"
             echo "tag=$IMAGE_TAG_INPUT" >> "$GITHUB_OUTPUT"
             echo "sha=" >> "$GITHUB_OUTPUT"
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+
           if [[ "$CI_CONCLUSION" != "success" || "$CI_BRANCH" != "main" ]]; then
-            echo "CI did not succeed on main — skip deploy"
+            echo "CI did not succeed on main."
             echo "ok=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+
           echo "ok=true" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${CI_SHA}" >> "$GITHUB_OUTPUT"
           echo "sha=$CI_SHA" >> "$GITHUB_OUTPUT"
+          echo "ref=$CI_SHA" >> "$GITHUB_OUTPUT"
+
 
   deploy:
     needs: gate
     if: needs.gate.outputs.should_deploy == 'true'
-    runs-on: ubuntu-latest
-    # п.1 + п.2: GitHub Environment staging (protection rules / reviewers / secrets)
+    runs-on: [self-hosted, Linux, X64]
     environment:
       name: staging
-      url: ${{ vars.STAGING_URL }}
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout trusted release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.checkout_ref }}
 
       - name: Resolve image
         id: img
-        run: |
-          REPO_LC=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          TAG="${{ needs.gate.outputs.image_tag }}"
-          echo "image=ghcr.io/${REPO_LC}:${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Deploying ghcr.io/${REPO_LC}:${TAG}"
-
-      - name: Check required secrets
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
-          STAGING_USER: ${{ secrets.STAGING_USER }}
-          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          IMAGE_TAG: ${{ needs.gate.outputs.image_tag }}
         run: |
-          for name in STAGING_HOST STAGING_USER STAGING_SSH_KEY; do
-            if [[ -z "${!name}" ]]; then echo "Missing secret $name"; exit 1; fi
-          done
+          REPO_LC="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${REPO_LC}:${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Setup SSH (deploy account only)
+      - name: Login to GHCR
         env:
-          STAGING_HOST: ${{ secrets.STAGING_HOST }}
-          STAGING_USER: ${{ secrets.STAGING_USER }}
-          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/staging_key
-          chmod 600 ~/.ssh/staging_key
-          {
-            echo 'Host staging'
-            echo "  HostName $STAGING_HOST"
-            echo "  User $STAGING_USER"
-            echo '  IdentityFile ~/.ssh/staging_key'
-            echo '  StrictHostKeyChecking accept-new'
-          } >> ~/.ssh/config
+          set -euo pipefail
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GHCR_USER" --password-stdin
 
-      - name: Login registry on server & pull+deploy
+      - name: Deploy to local staging
         env:
           APP_IMAGE: ${{ steps.img.outputs.image }}
           APP_VERSION: ${{ steps.img.outputs.version }}
           GIT_SHA: ${{ needs.gate.outputs.git_sha }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          STAGING_URL: ${{ vars.STAGING_URL }}
+          BASE_URL: http://127.0.0.1:8080
+          APP_PORT: "8080"
         run: |
           set -euo pipefail
-          # Создаём каталоги до scp; состояние деплоя хранится внутри домашнего каталога deploy.
-          ssh staging 'mkdir -p ~/horse-racing/deploy/env ~/horse-racing/database ~/horse-racing/state'
-          # Синхронизируем только compose, схему БД и deploy scripts — секреты не копируются.
-          scp -o IdentitiesOnly=yes docker-compose.staging.yml staging:~/horse-racing/docker-compose.staging.yml
-          scp -o IdentitiesOnly=yes database/schema.sql staging:~/horse-racing/database/schema.sql
-          scp -o IdentitiesOnly=yes -r deploy staging:~/horse-racing/
 
-          # Логин в GHCR на сервере отдельной учётки / token (п.2–3)
-          ssh staging "echo '$GHCR_TOKEN' | docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+          export APP_ENV_FILE="$HOME/horse-racing-staging/env/staging.env"
+          export DEPLOY_STATE_DIR="$HOME/horse-racing-staging/state"
 
-          # Настройки окружения УЖЕ на сервере: ~/horse-racing/deploy/env/staging.env (п.4)
-          # Деплой: pull образа, up, smoke (п.3,5,7,9)
-          BASE="${STAGING_URL:-http://127.0.0.1:8080}"
-          ssh staging "cd ~/horse-racing && chmod +x deploy/*.sh && \
-            ./deploy/deploy.sh \
-              --image '$APP_IMAGE' \
-              --version '$APP_VERSION' \
-              --git-sha '$GIT_SHA' \
-              --env-file deploy/env/staging.env \
-              --base-url '$BASE'"
+          test -f "$APP_ENV_FILE" || {
+            echo "Staging environment file is missing."
+            exit 1
+          }
 
-      - name: Mark release failed on smoke failure
-        if: failure()
-        run: |
-          echo "Post-deploy verification failed — release is NOT successful (п.9)"
-          exit 1
+          chmod +x deploy/*.sh
+
+          ./deploy/deploy.sh \
+            --image "$APP_IMAGE" \
+            --version "$APP_VERSION" \
+            --git-sha "$GIT_SHA" \
+            --env-file "$APP_ENV_FILE" \
+            --base-url "$BASE_URL" \
+            --port "$APP_PORT"
+
+      - name: Logout from GHCR
+        if: always()
+        run: docker logout ghcr.io || true
