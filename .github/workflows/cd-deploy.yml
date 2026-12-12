@@ -78,7 +78,7 @@ jobs:
           fi
 
           echo "ok=true" >> "$GITHUB_OUTPUT"
-          echo "tag=sha-${CI_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=${CI_SHA}" >> "$GITHUB_OUTPUT"
           echo "sha=$CI_SHA" >> "$GITHUB_OUTPUT"
           echo "ref=$CI_SHA" >> "$GITHUB_OUTPUT"
 
