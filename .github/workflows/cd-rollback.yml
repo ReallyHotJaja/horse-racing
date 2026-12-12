@@ -49,7 +49,7 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io \
             -u "$GHCR_USER" --password-stdin
 
-            - name: Run local rollback
+      - name: Run local rollback
         run: |
           set -euo pipefail
           export DEPLOY_STATE_DIR="$HOME/horse-racing-staging/state"
