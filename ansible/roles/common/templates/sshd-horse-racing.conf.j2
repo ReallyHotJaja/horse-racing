@@ -1,0 +1,5 @@
+# Managed by Ansible. Root login and password authentication stay disabled.
+PermitRootLogin no
+PasswordAuthentication no
+AllowUsers {{ deploy_user }}
+Port {{ ssh_port }}

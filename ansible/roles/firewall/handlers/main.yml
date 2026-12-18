@@ -1,0 +1,5 @@
+---
+- name: Restore iptables policy
+  ansible.builtin.command: iptables-restore {{ horse_config_dir }}/rules.v4
+  when: enforce_drop_policy | bool
+  changed_when: true

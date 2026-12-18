@@ -1,0 +1,18 @@
+[Unit]
+Description=Horse Racing {{ env_name }} stack
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User={{ deploy_user }}
+Group=docker
+WorkingDirectory={{ app_dir }}
+EnvironmentFile=-{{ horse_env_dir }}/app.env
+ExecStart=/usr/bin/docker compose --env-file {{ horse_env_dir }}/app.env -f {{ app_dir }}/docker-compose.staging.yml up -d --remove-orphans --no-build
+ExecStop=/usr/bin/docker compose --env-file {{ horse_env_dir }}/app.env -f {{ app_dir }}/docker-compose.staging.yml down
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

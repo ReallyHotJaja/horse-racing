@@ -1,0 +1,13 @@
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -p tcp --dport {{ ssh_port }} -j ACCEPT
+-A INPUT -p tcp --dport {{ http_port }} -j ACCEPT
+-A INPUT -p tcp --dport 3306 -j DROP
+-A INPUT -p tcp --dport {{ monitoring_port }} -s 127.0.0.1 -j ACCEPT
+-A INPUT -p tcp --dport {{ grafana_port }} -s 127.0.0.1 -j ACCEPT
+-A INPUT -j DROP
+COMMIT

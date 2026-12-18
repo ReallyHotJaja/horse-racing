@@ -1,0 +1,72 @@
+---
+- name: Install iptables
+  ansible.builtin.apt:
+    name: iptables
+    state: present
+  when: manage_firewall | bool
+
+- name: Ensure the configuration directory exists
+  ansible.builtin.file:
+    path: "{{ horse_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: render_firewall_rules | bool or apply_firewall_policy | bool
+
+- name: Render the firewall policy
+  ansible.builtin.template:
+    src: rules.v4.j2
+    dest: "{{ horse_config_dir }}/rules.v4"
+    owner: root
+    group: root
+    mode: "0644"
+  when: render_firewall_rules | bool
+  notify: Restore iptables policy
+
+- name: Allow SSH
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ ssh_port | string }}"
+    jump: ACCEPT
+    comment: horse-ssh
+  when: apply_firewall_policy | bool
+
+- name: Allow the application port
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ http_port | string }}"
+    jump: ACCEPT
+    comment: horse-app
+  when: apply_firewall_policy | bool
+
+- name: Reject MySQL from the network
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "3306"
+    jump: DROP
+    comment: horse-mysql-deny
+  when: apply_firewall_policy | bool
+
+- name: Allow Prometheus only on localhost
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ monitoring_port | string }}"
+    source: 127.0.0.1
+    jump: ACCEPT
+    comment: horse-prometheus-local
+  when: apply_firewall_policy | bool
+
+- name: Allow Grafana only on localhost
+  ansible.builtin.iptables:
+    chain: INPUT
+    protocol: tcp
+    destination_port: "{{ grafana_port | string }}"
+    source: 127.0.0.1
+    jump: ACCEPT
+    comment: horse-grafana-local
+  when: apply_firewall_policy | bool

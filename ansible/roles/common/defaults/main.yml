@@ -1,0 +1,9 @@
+---
+install_packages: false
+manage_users: false
+manage_ssh: false
+deploy_public_key: ""
+common_packages: []
+deploy_user: deploy
+app_user: horse
+ssh_port: 22

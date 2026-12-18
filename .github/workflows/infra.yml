@@ -1,0 +1,82 @@
+name: Infrastructure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ansible/**"
+      - "observability/**"
+      - ".github/workflows/infra.yml"
+      - "Makefile"
+  pull_request:
+    branches: [main]
+    paths:
+      - "ansible/**"
+      - "observability/**"
+      - ".github/workflows/infra.yml"
+      - "Makefile"
+  workflow_dispatch:
+    inputs:
+      apply_staging:
+        description: "Type apply to run the staging playbook"
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ansible yamllint
+
+      - name: Syntax, vault and local idempotence
+        run: make ansible-check ansible-idempotence
+
+  apply-staging:
+    if: github.event_name == 'workflow_dispatch' && inputs.apply_staging == 'apply'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ansible
+
+      - name: Require protected staging credentials
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$STAGING_SSH_KEY" || -z "$ANSIBLE_VAULT_PASSWORD" ]]; then
+            echo "STAGING_SSH_KEY and ANSIBLE_VAULT_PASSWORD must be stored as protected environment secrets."
+            exit 1
+          fi
+
+      - name: Apply staging configuration
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$STAGING_SSH_KEY" > "$HOME/.ssh/horse-deploy"
+          chmod 600 "$HOME/.ssh/horse-deploy"
+          printf '%s\n' "$ANSIBLE_VAULT_PASSWORD" > ansible/.vault_pass
+          chmod 600 ansible/.vault_pass
+          host="${STAGING_HOST:-203.0.113.10}"
+          ansible-playbook \
+            -i ansible/inventories/staging/hosts.yml \
+            --vault-password-file ansible/.vault_pass \
+            --private-key "$HOME/.ssh/horse-deploy" \
+            -e "ansible_host=${host}" \
+            ansible/playbooks/site.yml
+          rm -f ansible/.vault_pass "$HOME/.ssh/horse-deploy"

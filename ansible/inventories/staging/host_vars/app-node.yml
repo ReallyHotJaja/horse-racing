@@ -1,0 +1,3 @@
+---
+# Узел приложения staging. ansible_host можно переопределить через -e.
+app_role: application

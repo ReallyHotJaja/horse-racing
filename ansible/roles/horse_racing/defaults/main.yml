@@ -1,0 +1,20 @@
+---
+manage_systemd: false
+start_services: false
+verify_app: false
+deploy_app_env: false
+deploy_user: deploy
+app_name: horse-racing
+student_variant: 26
+log_level: info
+env_name: local
+http_port: 8080
+db_host: db
+db_port: 3306
+db_name: horse_racing
+db_user: horse_app
+horse_config_dir: /etc/horse-racing
+horse_log_dir: /var/log/horse-racing
+horse_env_dir: /etc/horse-racing
+horse_state_dir: /var/lib/horse-racing
+app_dir: /opt/horse-racing

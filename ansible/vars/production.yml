@@ -1,0 +1,9 @@
+---
+http_port: 80
+monitoring_port: 9090
+grafana_port: 3000
+db_host: db
+db_port: 3306
+db_name: horse_racing
+db_user: horse_app
+ssh_port: 22

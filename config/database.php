@@ -1,33 +1,26 @@
 <?php
 
-$envFile = __DIR__ . '/../.env';
+require_once __DIR__ . '/../lib/env.php';
 
-if (!file_exists($envFile)) {
-    throw new PDOException('Файл .env не найден');
+$host = hr_env('DB_HOST');
+$db = hr_env('DB_NAME');
+$port = hr_env('DB_PORT', '3306');
+$user = hr_env('DB_USER');
+$password = hr_env('DB_PASSWORD', '');
+
+if ($host === null || $host === '' || $db === null || $db === '' || $user === null || $user === '') {
+    throw new PDOException('Не заданы параметры подключения к базе данных');
 }
-
-$env = parse_ini_file($envFile);
-if ($env === false) {
-    throw new PDOException('Не удалось прочитать файл .env');
-}
-
-$host = $env['DB_HOST'] ?? 'localhost';
-$db = $env['DB_NAME'] ?? 'horse_racing';
-$port = $env['DB_PORT'] ?? '3306';
-$user = $env['DB_USER'] ?? 'root';
-$password = $env['DB_PASSWORD'] ?? '';
 
 try {
     $pdo = new PDO(
         "mysql:host=$host;port=$port;dbname=$db;charset=utf8mb4",
         $user,
-        $password
+        (string) $password
     );
 
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-
 } catch (PDOException $e) {
-    // Вызывающий endpoint сам задаёт корректный HTTP-статус и безопасное сообщение.
     throw $e;
 }

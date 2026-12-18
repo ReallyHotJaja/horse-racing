@@ -1,0 +1,24 @@
+---
+env_name: staging
+vault_enabled: true
+manage_users: true
+manage_ssh: true
+manage_firewall: true
+apply_firewall_policy: true
+render_firewall_rules: true
+install_packages: true
+apt_update_cache: true
+install_docker: true
+manage_systemd: true
+verify_app: true
+deploy_app_env: true
+start_services: true
+enforce_drop_policy: false
+horse_config_dir: /etc/horse-racing
+horse_log_dir: /var/log/horse-racing
+horse_env_dir: /home/deploy/horse-racing-staging/env
+horse_state_dir: /home/deploy/horse-racing-staging/state
+app_dir: /home/deploy/horse-racing
+deploy_public_key: ""
+ansible_user: deploy
+ansible_host: 203.0.113.10

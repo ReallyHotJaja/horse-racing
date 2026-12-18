@@ -1,0 +1,4 @@
+---
+http_port: 8080
+horse_config_dir: /etc/horse-racing
+monitoring_port: 9090

@@ -20,3 +20,7 @@ temp/
 # Локальные настройки и состояние staging
 deploy/env/*.env
 deploy/state/
+state/
+.local/
+ansible/.vault_pass
+ansible/**/vault.yml
