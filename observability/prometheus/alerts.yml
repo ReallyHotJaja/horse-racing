@@ -1,0 +1,47 @@
+groups:
+  - name: horse-racing
+    rules:
+      - alert: HorseRacingTargetDown
+        expr: up{job="horse-racing"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Приложение не отдаёт метрики
+          description: Prometheus не может снять /api/metrics.php. Проверьте контейнер, порт и healthcheck.
+
+      - alert: HorseRacingUnavailable
+        expr: horse_racing_app_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Приложение не видит базу данных
+          description: Метрика horse_racing_app_up равна 0. Смотрите журнал приложения и состояние контейнера базы.
+
+      - alert: HorseRacingHighErrorRate
+        expr: sum(rate(horse_racing_http_errors_total[5m])) > 0.2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Растёт доля ошибочных запросов
+          description: Сверьте request_id из журнала с панелью ошибок и при необходимости верните предыдущий релиз.
+
+      - alert: DiskSpaceLow
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: На диске осталось меньше 10%
+          description: Освободите место или расширьте том. Нехватка места ломает запись журналов и базы.
+
+      - alert: MemoryPressure
+        expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Свободной памяти меньше 10%
+          description: Проверьте лимиты контейнеров и перезапуски из-за OOM.

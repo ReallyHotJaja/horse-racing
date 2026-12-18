@@ -2,3 +2,8 @@
 /tests/ @soloveynik
 /Makefile @soloveynik
 /Dockerfile @soloveynik
+/ansible/ @soloveynik
+/observability/ @soloveynik
+/deploy/ @soloveynik
+/docs/ @soloveynik
+/lib/ @soloveynik

@@ -1,0 +1,19 @@
+---
+- name: Bring the horse-racing host to the required state
+  hosts: app
+  become: true
+  vars_files:
+    - "{{ playbook_dir }}/../vars/common.yml"
+    - "{{ playbook_dir }}/../vars/{{ env_name }}.yml"
+  pre_tasks:
+    - name: Load encrypted environment secrets
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../inventories/{{ env_name }}/group_vars/vault.yml"
+      when: vault_enabled | bool
+      no_log: true
+  roles:
+    - common
+    - firewall
+    - docker_host
+    - horse_racing
+    - observability

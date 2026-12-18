@@ -1,0 +1,21 @@
+---
+env_name: local
+vault_enabled: false
+manage_users: true
+manage_ssh: false
+manage_firewall: true
+apply_firewall_policy: false
+render_firewall_rules: true
+install_packages: true
+install_docker: false
+manage_systemd: false
+verify_app: false
+deploy_app_env: false
+start_services: false
+enforce_drop_policy: false
+horse_config_dir: /var/tmp/horse-racing
+horse_log_dir: /var/tmp/horse-racing/log
+horse_env_dir: /var/tmp/horse-racing/env
+horse_state_dir: /var/tmp/horse-racing/state
+app_dir: /var/tmp/horse-racing/app
+deploy_public_key: ""

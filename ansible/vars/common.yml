@@ -1,0 +1,12 @@
+---
+app_name: horse-racing
+student_variant: 26
+log_level: info
+app_user: horse
+deploy_user: deploy
+common_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+  - python3

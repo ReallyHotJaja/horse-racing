@@ -1,0 +1,10 @@
+---
+manage_firewall: false
+apply_firewall_policy: false
+render_firewall_rules: false
+enforce_drop_policy: false
+http_port: 8080
+monitoring_port: 9090
+grafana_port: 3000
+ssh_port: 22
+horse_config_dir: /etc/horse-racing

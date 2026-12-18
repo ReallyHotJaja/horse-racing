@@ -2,6 +2,7 @@
 services:
   db:
     image: mysql:8.4
+    pull_policy: missing
     container_name: horse-racing-staging-db
     restart: unless-stopped
     environment:
@@ -21,6 +22,7 @@ services:
 
   app:
     image: ${APP_IMAGE:?APP_IMAGE is required}
+    pull_policy: never
     container_name: horse-racing-staging
     restart: unless-stopped
     depends_on:
@@ -28,14 +30,17 @@ services:
         condition: service_healthy
     ports:
       - "${APP_PORT:-8080}:80"
-    env_file:
-      - ${APP_RUNTIME_ENV_FILE:?APP_RUNTIME_ENV_FILE is required}
     environment:
       APP_VERSION: ${APP_VERSION:-unknown}
       APP_IMAGE: ${APP_IMAGE}
       GIT_SHA: ${GIT_SHA:-}
-    volumes:
-      - ${APP_RUNTIME_ENV_FILE:?APP_RUNTIME_ENV_FILE is required}:/var/www/html/.env:ro
+      DB_HOST: ${DB_HOST:?DB_HOST is required}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?DB_NAME is required}
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      LOG_PATH: /var/log/horse-racing/app.log
+      METRICS_PATH: /tmp/horse-racing-metrics.json
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/health.php"]
       interval: 15s

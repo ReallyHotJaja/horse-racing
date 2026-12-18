@@ -1,4 +1,3 @@
-
 name: CD Deploy Staging
 
 on:
@@ -36,6 +35,9 @@ jobs:
       checkout_ref: ${{ steps.check.outputs.ref }}
 
     steps:
+      - name: Checkout gate script
+        uses: actions/checkout@v4
+
       - id: check
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -47,45 +49,15 @@ jobs:
           CI_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            if [[ "$REF" != "refs/heads/main" ]]; then
-              echo "Manual deployment is allowed only from main."
-              exit 1
-            fi
-
-            if [[ "$CONFIRM" != "deploy" ]]; then
-              echo "Type deploy to confirm."
-              exit 1
-            fi
-
-            if [[ ! "$IMAGE_TAG_INPUT" =~ ^[A-Za-z0-9_.-]+$ ]]; then
-              echo "Invalid image tag."
-              exit 1
-            fi
-
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-            echo "tag=$IMAGE_TAG_INPUT" >> "$GITHUB_OUTPUT"
-            echo "sha=" >> "$GITHUB_OUTPUT"
-            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [[ "$CI_CONCLUSION" != "success" || "$CI_BRANCH" != "main" ]]; then
-            echo "CI did not succeed on main."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-          echo "tag=${CI_SHA}" >> "$GITHUB_OUTPUT"
-          echo "sha=$CI_SHA" >> "$GITHUB_OUTPUT"
-          echo "ref=$CI_SHA" >> "$GITHUB_OUTPUT"
+          chmod +x deploy/cd-gate.sh
+          ./deploy/cd-gate.sh
 
 
   deploy:
     needs: gate
     if: needs.gate.outputs.should_deploy == 'true'
+    # Раннер staging должен работать от учётной записи deploy.
+    # Её создаёт Ansible (роль common), не root и не общий пользователь разработчика.
     runs-on: [self-hosted, Linux, X64]
     environment:
       name: staging

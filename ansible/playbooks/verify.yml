@@ -1,0 +1,22 @@
+---
+- name: Check that the application answers after configuration
+  hosts: app
+  become: false
+  vars_files:
+    - "{{ playbook_dir }}/../vars/{{ env_name }}.yml"
+  tasks:
+    - name: Request the health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ http_port }}/api/health.php"
+        status_code: 200
+        return_content: true
+      register: health
+      retries: 10
+      delay: 3
+      until: health.status | default(0) == 200
+
+    - name: Health payload reports a connected database
+      ansible.builtin.assert:
+        that:
+          - "'\"database\": \"connected\"' in health.content or '\"database\":\"connected\"' in health.content"
+        fail_msg: "Application is up but the database check failed."

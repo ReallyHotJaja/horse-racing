@@ -1,0 +1,43 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+    update_cache: "{{ apt_update_cache | default(false) }}"
+    cache_valid_time: 3600
+  when: install_packages | bool
+
+- name: Create the application service account
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+  when: manage_users | bool
+
+- name: Create the deploy account used by the CD runner
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    create_home: true
+    password_lock: true
+  when: manage_users | bool
+
+- name: Install the deploy account SSH key
+  ansible.builtin.authorized_key:
+    user: "{{ deploy_user }}"
+    key: "{{ deploy_public_key }}"
+    state: present
+  when:
+    - manage_users | bool
+    - deploy_public_key | length > 0
+
+- name: Disable remote root login
+  ansible.builtin.template:
+    src: sshd-horse-racing.conf.j2
+    dest: /etc/ssh/sshd_config.d/99-horse-racing.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: manage_ssh | bool
+  notify: Restart ssh

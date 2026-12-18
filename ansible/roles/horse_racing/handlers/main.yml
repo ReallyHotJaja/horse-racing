@@ -1,0 +1,10 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart horse-racing
+  ansible.builtin.systemd:
+    name: horse-racing
+    state: restarted
+  when: start_services | bool

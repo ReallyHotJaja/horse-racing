@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../lib/bootstrap.php';
+
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../config/database.php';
@@ -246,6 +248,14 @@ try {
 
 
         http_response_code(201);
+
+        hr_log('info', 'race_result_created', 'POST /api/results.php', 'created', [
+            'race_id' => (int) $raceId,
+            'horse_id' => (int) $horseId,
+            'jockey_id' => (int) $jockeyId,
+            'place' => (int) $place,
+        ]);
+        hr_metrics_inc('results_created');
 
         echo json_encode([
             'success' => true,

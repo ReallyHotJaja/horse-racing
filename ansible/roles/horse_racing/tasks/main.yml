@@ -1,0 +1,68 @@
+---
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ horse_config_dir }}", owner: root, group: root, mode: "0755" }
+    - { path: "{{ horse_log_dir }}", owner: "{{ deploy_user }}", group: "{{ deploy_user }}", mode: "0750" }
+    - { path: "{{ horse_env_dir }}", owner: "{{ deploy_user }}", group: "{{ deploy_user }}", mode: "0750" }
+    - { path: "{{ horse_state_dir }}", owner: "{{ deploy_user }}", group: "{{ deploy_user }}", mode: "0700" }
+    - { path: "{{ app_dir }}", owner: "{{ deploy_user }}", group: "{{ deploy_user }}", mode: "0755" }
+
+- name: Render the managed application settings
+  ansible.builtin.template:
+    src: horse-racing.conf.j2
+    dest: "{{ horse_config_dir }}/horse-racing.conf"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render the environment file from vault values
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: "{{ horse_env_dir }}/app.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  when: deploy_app_env | bool
+  no_log: true
+
+- name: Install the systemd unit
+  ansible.builtin.template:
+    src: horse-racing.service.j2
+    dest: /etc/systemd/system/horse-racing.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: manage_systemd | bool
+  notify: Reload systemd
+
+- name: Enable the application service
+  ansible.builtin.systemd:
+    name: horse-racing
+    enabled: true
+    daemon_reload: true
+  when:
+    - manage_systemd | bool
+    - start_services | bool
+
+- name: Check application health after configuration
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ http_port }}/api/health.php"
+    status_code: 200
+    return_content: true
+  register: horse_health
+  retries: 10
+  delay: 3
+  until: horse_health.status | default(0) == 200
+  when: verify_app | bool
+
+- name: Require a connected database in the health payload
+  ansible.builtin.assert:
+    that:
+      - "'connected' in horse_health.content"
+  when: verify_app | bool
